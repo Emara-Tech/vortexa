@@ -1,11 +1,10 @@
 name: Build & Release
 
-# - أي push على main: بيبني APK موقّع ويحطه كـ artifact للتجربة.
-# - tag زي v1.7.0: بيبني ويعمل GitHub Release فيه ملفات الـ APK، والتطبيق بيلاقيه لوحده كتحديث.
+# أي push على main بيبني APK موقّع. ولو versionName جديد (مالوش Release قبل كده)
+# بيعمل GitHub Release فيه ملفات الـ APK، والتطبيق بيلاقيه لوحده كتحديث.
 on:
   push:
     branches: [ main ]
-    tags: [ 'v*' ]
   workflow_dispatch:
 
 permissions:
@@ -39,16 +38,23 @@ jobs:
           chmod +x gradlew
           ./gradlew testReleaseUnitTest assembleRelease --stacktrace
 
-      - name: Check version matches tag
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Version
+        id: ver
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="${GITHUB_REF_NAME#v}"
-          NAME=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
-          test "$TAG" = "$NAME" || { echo "::error::tag v$TAG doesn't match versionName $NAME"; exit 1; }
+          V=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          # إصدار جديد = مفيش Release بنفس الرقم قبل كده
+          if gh release view "v$V" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "new=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Rename APKs
         run: |
-          V=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          V="${{ steps.ver.outputs.version }}"
           mkdir -p dist
           for f in app/build/outputs/apk/release/*-release.apk; do
             abi=$(basename "$f" | sed -E 's/^app-(.*)-release\.apk$/\1/')
@@ -63,17 +69,20 @@ jobs:
 
       # ملاحظات الإصدار من قسم الإصدار ده في CHANGELOG.md
       - name: Release notes
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: steps.ver.outputs.new == 'true' && github.ref == 'refs/heads/main'
         run: |
-          V="${GITHUB_REF_NAME#v}"
+          V="${{ steps.ver.outputs.version }}"
           awk -v v="$V" '$0 ~ "^## "v" " {f=1; next} /^## / && f {exit} f' CHANGELOG.md > notes.md
           test -s notes.md || echo "Vortexa $V" > notes.md
           cat notes.md
 
+      # لما versionName يتغيّر على main: بيعمل tag و GitHub Release، والتطبيق بيلاقيه كتحديث
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: steps.ver.outputs.new == 'true' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          name: Vortexa ${{ github.ref_name }}
+          tag_name: v${{ steps.ver.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: Vortexa ${{ steps.ver.outputs.version }}
           body_path: notes.md
           files: dist/*.apk

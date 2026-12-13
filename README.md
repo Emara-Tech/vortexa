@@ -19,8 +19,7 @@ An Android video & audio downloader built on yt-dlp, with a Jetpack Compose "liq
 
 ## إصدار جديد (للمطوّر)
 1. غيّر `versionCode` و`versionName` في `app/build.gradle.kts` واكتب التغييرات في `CHANGELOG.md`.
-2. اعمل tag بنفس الإصدار: `git tag v1.7.0 && git push origin v1.7.0`.
-3. GitHub Actions بيبني APK موقّع وبيعمل Release، والتطبيق بيلاقيه كتحديث.
+2. ارفع على `main`. لو `versionName` جديد، GitHub Actions بيبني APK موقّع وبيعمل Release (وtag) لوحده، والتطبيق بيلاقيه كتحديث.
 
 محتاج secrets في الريبو: `KEYSTORE_BASE64` و`KEYSTORE_PASSWORD` (نفس مفتاح التوقيع دايمًا).
 

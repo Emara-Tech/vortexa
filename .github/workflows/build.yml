@@ -30,8 +30,17 @@ jobs:
         run: |
           test -n "$KEYSTORE_BASE64" || { echo "::error::KEYSTORE_BASE64 secret is missing"; exit 1; }
           test -n "$KEYSTORE_PASSWORD" || { echo "::error::KEYSTORE_PASSWORD secret is missing"; exit 1; }
-          echo "$KEYSTORE_BASE64" | base64 -d > app/nazzilha.jks
+          # بيشيل أي مسافات أو سطور جديدة اتنسخت مع القيمة
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > app/nazzilha.jks \
+            || { echo "::error::KEYSTORE_BASE64 is not valid base64 — paste the whole content of KEYSTORE_BASE64.txt again"; exit 1; }
           printf "storeFile=app/nazzilha.jks\nstorePassword=%s\nkeyAlias=nazzilha\nkeyPassword=%s\n" "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > keystore.properties
+          # لازم نفس مفتاح التوقيع بتاع النسخ المتثبتة، وإلا التحديث مش هيتثبت فوقها
+          FP=$(keytool -list -v -keystore app/nazzilha.jks -storepass "$KEYSTORE_PASSWORD" -alias nazzilha 2>/dev/null \
+            | grep -m1 'SHA256:' | sed 's/.*SHA256: *//; s/://g' | tr 'A-F' 'a-f')
+          test -n "$FP" || { echo "::error::Can't open the keystore — check KEYSTORE_PASSWORD and KEYSTORE_BASE64"; exit 1; }
+          test "$FP" = "2c4f797fcaebc5582eed5e3374add7af1a2ede5679f59fd5926cb91d81a6da87" \
+            || { echo "::error::This is not Vortexa's signing key (SHA-256 $FP)"; exit 1; }
+          echo "Signing key OK"
 
       - name: Test & build
         run: |

@@ -138,4 +138,7 @@
     <string name="update_checking">بيدوّر…</string>
     <string name="update_up_to_date">عندك أحدث إصدار ✔</string>
     <string name="update_source_note">التحديثات بتيجي من صفحة Vortexa الرسمية على GitHub، وبتتثبت فوق النسخة الحالية من غير ما تحميلاتك تضيع.</string>
+    <string name="share_preparing_engine">بيشغّل محرك التحميل…</string>
+    <string name="share_fetching_from">بيجيب بيانات الفيديو من %1$s…</string>
+    <string name="share_seconds">%1$d ث</string>
 </resources>

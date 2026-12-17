@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import com.yausername.ffmpeg.FFmpeg
+import android.net.Uri
+import android.util.Log
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import kotlinx.coroutines.CancellationException
@@ -35,13 +37,27 @@ class YtDlpEngine(
     private val updateLock = Mutex()
     private val activeOps = AtomicInteger(0)
 
+    /**
+     * تشغيل yt-dlp بس (ده اللي محتاجينه عشان نجيب الجودات بسرعة).
+     * FFmpeg بيتجهّز لوحده قبل أول تحميل، لأنه مش لازم لقراية بيانات الفيديو.
+     */
     override suspend fun init(): Unit = initLock.withLock {
         if (initialized) return@withLock
-        withContext(Dispatchers.IO) {
-            ytdl.init(app)
-            FFmpeg.getInstance().init(app)
-        }
+        val t0 = System.currentTimeMillis()
+        withContext(Dispatchers.IO) { ytdl.init(app) }
         initialized = true
+        Log.i(TAG, "yt-dlp ready in ${System.currentTimeMillis() - t0} ms")
+    }
+
+    private val ffmpegLock = Mutex()
+    @Volatile private var ffmpegReady = false
+
+    private suspend fun ensureFfmpeg() = ffmpegLock.withLock {
+        if (ffmpegReady) return@withLock
+        val t0 = System.currentTimeMillis()
+        withContext(Dispatchers.IO) { FFmpeg.getInstance().init(app) }
+        ffmpegReady = true
+        Log.i(TAG, "ffmpeg ready in ${System.currentTimeMillis() - t0} ms")
     }
 
     override suspend fun update(auto: Boolean): UpdateOutcome {
@@ -65,6 +81,13 @@ class YtDlpEngine(
     }
 
     override suspend fun fetchInfo(url: String): MediaInfo = operation {
+        val t0 = System.currentTimeMillis()
+        try { fetchInfoImpl(url) } finally {
+            Log.i(TAG, "fetchInfo ${Uri.parse(url).host} took ${System.currentTimeMillis() - t0} ms")
+        }
+    }
+
+    private suspend fun fetchInfoImpl(url: String): MediaInfo = run {
         val request = YoutubeDLRequest(url).apply {
             addOption("-J")
             addOption("--no-playlist")
@@ -82,6 +105,7 @@ class YtDlpEngine(
         processId: String,
         onProgress: (percent: Float, etaSec: Long) -> Unit,
     ): DownloadResult = operation {
+        ensureFfmpeg()
         withContext(Dispatchers.IO) {
             if (!targetDir.exists() && !targetDir.mkdirs()) {
                 throw EngineException(EngineException.Kind.UNKNOWN, "cannot create download folder")
@@ -191,5 +215,6 @@ class YtDlpEngine(
 
     private companion object {
         const val UPDATE_INTERVAL_MS = 24L * 60 * 60 * 1000
+        const val TAG = "VortexaEngine"
     }
 }

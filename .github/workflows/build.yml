@@ -2,9 +2,10 @@ name: Build & Release
 
 # أي push على main بيبني APK موقّع. ولو versionName جديد (مالوش Release قبل كده)
 # بيعمل GitHub Release فيه ملفات الـ APK، والتطبيق بيلاقيه لوحده كتحديث.
+# فرع dev: بناء للتجربة بس (APK في Artifacts)، من غير Release ولا تحديث للتطبيق
 on:
   push:
-    branches: [ main ]
+    branches: [ main, dev ]
   workflow_dispatch:
 
 permissions:

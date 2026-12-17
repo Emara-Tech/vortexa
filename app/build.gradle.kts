@@ -33,8 +33,8 @@ android {
         applicationId = "com.nazzilha.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "1.6.0"
+        versionCode = 9
+        versionName = "1.6.1"
 
         // الريبو العام اللي التطبيق بيدوّر فيه على تحديثات (GitHub Releases)
         buildConfigField("String", "UPDATE_REPO", "\"Emara-Tech/vortexa\"")

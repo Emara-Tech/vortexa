@@ -1,6 +1,8 @@
 package com.nazzilha.app.share
 
+import android.net.Uri
 import androidx.activity.compose.BackHandler
+import kotlinx.coroutines.delay
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
@@ -126,10 +128,10 @@ fun ShareSheet(
                     label = "share",
                 ) { s ->
                     when (s) {
-                        is ShareState.Loading -> LoadingBody(s.url)
+                        is ShareState.Loading -> LoadingBody(s.url, s.preparing, s.startedAt)
                         is ShareState.Ready -> ReadyBody(s.info, s.options, onDownload, onOpenApp)
                         is ShareState.Failed -> FailedBody(s, onRetry, onOpenApp)
-                        ShareState.Enqueued -> LoadingBody(null)
+                        ShareState.Enqueued -> LoadingBody(null, preparing = false, startedAt = null)
                     }
                 }
             }
@@ -164,15 +166,37 @@ private fun Header(onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun LoadingBody(url: String?) {
+private fun LoadingBody(url: String?, preparing: Boolean, startedAt: Long?) {
     val c = Vortexa.colors
+    // عدّاد ثواني بسيط، عشان المستخدم يشوف إن فيه حاجة شغالة
+    var seconds by remember(startedAt) { mutableIntStateOf(0) }
+    LaunchedEffect(startedAt) {
+        if (startedAt == null) return@LaunchedEffect
+        while (true) {
+            seconds = ((System.currentTimeMillis() - startedAt) / 1000).toInt()
+            delay(500)
+        }
+    }
+    val host = url?.let { runCatching { Uri.parse(it).host?.removePrefix("www.")?.removePrefix("m.") }.getOrNull() }
     Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
         LinearProgressIndicator(
             modifier = Modifier.fillMaxWidth().height(4.dp).clip(PillShape),
             color = c.cyan, trackColor = c.glassStrong,
         )
         Spacer(Modifier.height(12.dp))
-        Text(stringResource(R.string.status_fetching), color = c.textSecondary, style = MaterialTheme.typography.bodyMedium)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                when {
+                    preparing -> stringResource(R.string.share_preparing_engine)
+                    host != null -> stringResource(R.string.share_fetching_from, host)
+                    else -> stringResource(R.string.status_fetching)
+                },
+                color = c.textSecondary, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f),
+            )
+            if (startedAt != null && seconds > 0) {
+                Text(stringResource(R.string.share_seconds, seconds), color = c.textMuted, style = MaterialTheme.typography.labelMedium)
+            }
+        }
         if (url != null) {
             Spacer(Modifier.height(4.dp))
             Text(url, color = c.textMuted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -72,6 +72,9 @@ class DownloadRepository(
         prepared = true
     }
 
+    /** تشغيل المحرك بس، من غير تجهيزات السجل (للقايمة السريعة بتاعة المشاركة) */
+    suspend fun warmUpEngine() = engine.init()
+
     /** null لو المستخدم قافل التحديث التلقائي */
     suspend fun autoUpdateEngineIfDue(): UpdateOutcome? =
         if (settings.isAutoUpdateEngine()) engine.update(auto = true) else null

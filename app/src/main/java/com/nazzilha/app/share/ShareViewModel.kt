@@ -22,7 +22,8 @@ import kotlinx.coroutines.launch
 
 /** حالة القايمة المنبثقة اللي بتظهر لما المستخدم يعمل "مشاركة" للينك */
 sealed class ShareState {
-    data class Loading(val url: String) : ShareState()
+    /** preparing = المحرك لسه بيشتغل؛ startedAt عشان نعرض الثواني اللي عدّت */
+    data class Loading(val url: String, val preparing: Boolean, val startedAt: Long) : ShareState()
     data class Ready(val url: String, val info: MediaInfo, val options: List<QualityOption>) : ShareState()
     data class Failed(val url: String?, val message: UiText) : ShareState()
     /** التحميل اتضاف للقايمة وهيكمّل في الخلفية */
@@ -69,10 +70,13 @@ class ShareViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         job?.cancel()
-        _state.value = ShareState.Loading(url)
+        val startedAt = System.currentTimeMillis()
+        _state.value = ShareState.Loading(url, preparing = true, startedAt = startedAt)
         job = viewModelScope.launch {
             try {
-                repo.prepare()
+                // المحرك بس، من غير تجهيزات السجل، عشان الجودات تيجي أسرع
+                repo.warmUpEngine()
+                _state.value = ShareState.Loading(url, preparing = false, startedAt = startedAt)
                 val info = repo.fetchInfo(url)
                 val options = QualityPlanner.options(info)
                 _state.value = if (options.isEmpty()) {
@@ -95,6 +99,7 @@ class ShareViewModel(app: Application) : AndroidViewModel(app) {
         enqueueing = true
         viewModelScope.launch {
             try {
+                repo.prepare() // تجهيزات السجل قبل أول إضافة (سريعة بعد ما المحرك اشتغل)
                 repo.enqueue(ready.info, option)
                 _state.value = ShareState.Enqueued
             } catch (e: kotlinx.coroutines.CancellationException) {
